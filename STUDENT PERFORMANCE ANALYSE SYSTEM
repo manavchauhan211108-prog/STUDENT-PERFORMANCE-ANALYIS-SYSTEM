@@ -1,0 +1,287 @@
+import sqlite3
+import matplotlib.pyplot as plt
+
+conn = sqlite3.connect("students.db")
+cursor = conn.cursor()
+
+# Create database table
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS students (
+    roll INTEGER PRIMARY KEY,
+    name TEXT,
+    python INTEGER,
+    maths INTEGER,
+    english INTEGER
+)
+""")
+
+conn.commit()
+
+
+# Calculate performance
+def calculate(marks):
+    total = sum(marks)
+    percentage = total / 3
+
+    if percentage >= 90:
+        grade = "A+"
+    elif percentage >= 80:
+        grade = "A"
+    elif percentage >= 70:
+        grade = "B"
+    elif percentage >= 60:
+        grade = "C"
+    elif percentage >= 40:
+        grade = "D"
+    else:
+        grade = "F"
+
+    return total, percentage, grade
+
+
+# Add student
+def add_student():
+    roll = int(input("Enter Roll Number: "))
+    name = input("Enter Student Name: ")
+
+    python = int(input("Python Marks: "))
+    maths = int(input("Maths Marks: "))
+    english = int(input("English Marks: "))
+
+    marks = [python, maths, english]
+
+    if any(mark < 0 or mark > 100 for mark in marks):
+        print("Marks must be between 0 and 100!")
+        return
+
+    try:
+        cursor.execute("""
+        INSERT INTO students VALUES (?, ?, ?, ?, ?)
+        """, (roll, name, python, maths, english))
+
+        conn.commit()
+        print("Student Added Successfully!")
+
+    except sqlite3.IntegrityError:
+        print("Roll Number Already Exists!")
+
+
+# Display students
+def display_students():
+    cursor.execute("SELECT * FROM students")
+    records = cursor.fetchall()
+
+    for student in records:
+        print(student)
+
+
+# Search student
+def search_student():
+    roll = int(input("Enter Roll Number: "))
+
+    cursor.execute(
+        "SELECT * FROM students WHERE roll = ?", (roll,)
+    )
+
+    student = cursor.fetchone()
+
+    if student:
+        print("Student Found:", student)
+    else:
+        print("Student Not Found!")
+
+
+# Update student
+def update_student():
+    roll = int(input("Enter Roll Number: "))
+
+    cursor.execute(
+        "SELECT * FROM students WHERE roll = ?", (roll,)
+    )
+
+    if cursor.fetchone() is None:
+        print("Student Not Found!")
+        return
+
+    name = input("Enter New Name: ")
+    python = int(input("New Python Marks: "))
+    maths = int(input("New Maths Marks: "))
+    english = int(input("New English Marks: "))
+
+    marks = [python, maths, english]
+
+    if any(mark < 0 or mark > 100 for mark in marks):
+        print("Invalid Marks!")
+        return
+
+    cursor.execute("""
+    UPDATE students
+    SET name=?, python=?, maths=?, english=?
+    WHERE roll=?
+    """, (name, python, maths, english, roll))
+
+    conn.commit()
+    print("Record Updated Successfully!")
+
+
+# Delete student
+def delete_student():
+    roll = int(input("Enter Roll Number: "))
+
+    cursor.execute(
+        "DELETE FROM students WHERE roll=?", (roll,)
+    )
+
+    conn.commit()
+
+    if cursor.rowcount:
+        print("Student Deleted!")
+    else:
+        print("Student Not Found!")
+
+
+# Calculate grades and rankings
+def show_results():
+    cursor.execute("""
+    SELECT * FROM students
+    """)
+    records = cursor.fetchall()
+
+    results = []
+
+    for s in records:
+        total, percentage, grade = calculate(s[2:5])
+
+        results.append(
+            (s[0], s[1], total, percentage, grade)
+        )
+
+    results.sort(key=lambda x: x[2], reverse=True)
+
+    print("\n----- STUDENT RANKING -----")
+
+    for rank, result in enumerate(results, start=1):
+        print(
+            f"Rank {rank} | {result[1]} | "
+            f"Total: {result[2]}/300 | "
+            f"Percentage: {result[3]:.2f}% | "
+            f"Grade: {result[4]}"
+        )
+
+
+# Subject averages
+def subject_average():
+    cursor.execute("""
+    SELECT AVG(python), AVG(maths), AVG(english)
+    FROM students
+    """)
+
+    result = cursor.fetchone()
+
+    if result[0] is None:
+        print("No student records available!")
+        return
+
+    print("\nSubject Averages:")
+    print("Python:", round(result[0], 2))
+    print("Maths:", round(result[1], 2))
+    print("English:", round(result[2], 2))
+
+
+# Performance chart
+def show_chart():
+    cursor.execute("SELECT name, python, maths, english FROM students")
+    records = cursor.fetchall()
+
+    if not records:
+        print("No data available!")
+        return
+
+    names = [s[0] for s in records]
+
+    python_marks = [s[1] for s in records]
+    maths_marks = [s[2] for s in records]
+    english_marks = [s[3] for s in records]
+
+    x = range(len(names))
+    width = 0.25
+
+    plt.figure(figsize=(10, 5))
+
+    plt.bar(
+        [i - width for i in x],
+        python_marks,
+        width,
+        label="Python"
+    )
+
+    plt.bar(
+        x,
+        maths_marks,
+        width,
+        label="Maths"
+    )
+
+    plt.bar(
+        [i + width for i in x],
+        english_marks,
+        width,
+        label="English"
+    )
+
+    plt.xlabel("Students")
+    plt.ylabel("Marks")
+    plt.title("Student Performance Analysis")
+    plt.xticks(list(x), names)
+    plt.legend()
+    plt.tight_layout()
+    plt.show()
+
+
+# Main menu
+while True:
+
+    print("\n===== STUDENT PERFORMANCE SYSTEM =====")
+    print("1. Add Student")
+    print("2. Display Students")
+    print("3. Search Student")
+    print("4. Update Student")
+    print("5. Delete Student")
+    print("6. Results and Rankings")
+    print("7. Subject Average")
+    print("8. Performance Chart")
+    print("9. Exit")
+
+    choice = input("Enter Your Choice: ")
+
+    if choice == "1":
+        add_student()
+
+    elif choice == "2":
+        display_students()
+
+    elif choice == "3":
+        search_student()
+
+    elif choice == "4":
+        update_student()
+
+    elif choice == "5":
+        delete_student()
+
+    elif choice == "6":
+        show_results()
+
+    elif choice == "7":
+        subject_average()
+
+    elif choice == "8":
+        show_chart()
+
+    elif choice == "9":
+        conn.close()
+        print("Thank You!")
+        break
+
+    else:
+        print("Invalid Choice!")
